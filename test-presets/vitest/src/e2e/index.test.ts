@@ -15,6 +15,11 @@ const alive = (pid: number) => {
   }
 }
 
+// Waits are keyed on the event and bounded only to fail a hung run: on a loaded runner a fresh node process needs seconds
+// to start (it loads TypeScript), and a killed group needs a moment to be reaped. Generous, because a pass returns at once.
+const WAIT_MS = 30_000
+const TEST_MS = 60_000
+
 describe('runBuild', () => {
   it('rejects with the command and the limit when the build runs past it, and the build is gone', { timeout: 5000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'run-build-'))
@@ -65,27 +70,27 @@ describe('runBuild: the process that runs it is stopped', () => {
     return script
   }
 
-  it.each(['SIGTERM', 'SIGINT'] as const)('%s to the parent kills the build and what it started', { timeout: 10_000 }, async (signal) => {
+  it.each(['SIGTERM', 'SIGINT'] as const)('%s to the parent kills the build and what it started', { timeout: TEST_MS }, async (signal) => {
     const dir = mkdtempSync(join(tmpdir(), 'run-build-parent-'))
     const pidFile = join(dir, 'pid')
     const parent = spawn(process.execPath, [parentOf(dir, pidFile)], { stdio: 'ignore' })
-    await expect.poll(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim() !== '', { timeout: 5000 }).toBe(true)
+    await expect.poll(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim() !== '', { timeout: WAIT_MS }).toBe(true)
     const pid = Number(readFileSync(pidFile, 'utf8'))
     try {
       const closed = new Promise((resolve) => parent.once('close', resolve))
       parent.kill(signal)
       await closed
-      await expect.poll(() => alive(pid), { timeout: 3000 }).toBe(false)
+      await expect.poll(() => alive(pid), { timeout: WAIT_MS }).toBe(false)
     } finally {
       if (alive(pid)) process.kill(pid, 'SIGKILL')
     }
   })
 
-  it('the parent still exits on the signal (the handler does not swallow it)', { timeout: 10_000 }, async () => {
+  it('the parent still exits on the signal (the handler does not swallow it)', { timeout: TEST_MS }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'run-build-parent-'))
     const pidFile = join(dir, 'pid')
     const parent = spawn(process.execPath, [parentOf(dir, pidFile)], { stdio: 'ignore' })
-    await expect.poll(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim() !== '', { timeout: 5000 }).toBe(true)
+    await expect.poll(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim() !== '', { timeout: WAIT_MS }).toBe(true)
     const pid = Number(readFileSync(pidFile, 'utf8'))
     try {
       const closed = new Promise<string | null>((resolve) => parent.once('close', (_code, signal) => resolve(signal)))
