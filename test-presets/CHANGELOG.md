@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Vitest preset, test only: the e2e test "SIGTERM/SIGINT to the parent kills the build and what it started" waited 5 s for the build's pid file and 3 s for the process to be gone, inside a 10 s test limit; on a loaded runner (about 10 CI runs in parallel) the wait ended with "Matcher did not succeed in time". Both waits now poll for the event (pid file written, process gone) with a 30 s bound and a 60 s test limit; the assertion is unchanged. No change to the package. Refs horizon-surveyor#451.
+
 ## 0.8.0 (2026-11-08)
 
 Minor: adds `init/init.mjs` (the Nuxt/TS entry files, horizon-surveyor#387; not in an npm package, run from a checkout at this tag). The vitest preset's `package.json` also moves Playwright (devDependency 1.65.0, peer widened to `>=1.60.0 <1.66.0`); the gates and pytest packages are unchanged except their version.
